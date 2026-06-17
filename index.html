@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fiverr Performance Dashboard — TAS Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a;padding:24px;font-size:14px;min-height:100vh}
+.wrap{max-width:1280px;margin:0 auto}
+.hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e2e8f0}
+.hdr h1{font-size:24px;font-weight:700;color:#0f172a;margin-bottom:4px}
+.hdr .sub{color:#64748b;font-size:12px}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.badge{font-size:11px;padding:5px 10px;border-radius:20px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.badge.live{background:#dcfce7;color:#15803d}
+.badge.loading{background:#fef3c7;color:#a16207}
+.badge.err{background:#fee2e2;color:#b91c1c}
+.badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.reload{background:white;border:1px solid #cbd5e1;color:#475569;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:12px;font-family:inherit}
+.reload:hover{border-color:#1dbf73;color:#1dbf73}
+.controls{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,0.03)}
+.cgrp{display:flex;align-items:center;gap:8px}
+.cgrp label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;font-weight:600}
+.tg{display:flex;background:#f1f5f9;border-radius:7px;padding:2px;gap:1px}
+.tb{padding:6px 11px;background:transparent;border:none;color:#64748b;font-size:12px;font-weight:500;cursor:pointer;border-radius:5px;transition:all 0.15s;font-family:inherit}
+.tb:hover{color:#0f172a}
+.tb.active{background:white;color:#0f172a;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.05)}
+input[type=date],select{background:white;border:1px solid #cbd5e1;color:#0f172a;padding:6px 9px;border-radius:6px;font-size:12px;font-family:inherit;cursor:pointer}
+.preset{padding:5px 10px;background:white;border:1px solid #cbd5e1;color:#475569;border-radius:6px;cursor:pointer;font-size:11px;font-family:inherit;font-weight:500}
+.preset:hover{border-color:#1dbf73;color:#1dbf73}
+.preset.active{background:#1dbf73;color:white;border-color:#1dbf73}
+input[type=date]:focus{outline:none;border-color:#1dbf73}
+.psumm{font-size:12px;color:#64748b;margin-bottom:14px}
+.psumm strong{color:#1dbf73}
+.section{margin-bottom:24px}
+.stitle{font-size:15px;font-weight:600;margin-bottom:12px;color:#0f172a;display:flex;align-items:center;gap:8px}
+.stitle::before{content:"";width:3px;height:14px;background:#1dbf73;border-radius:2px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.kpi{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:13px;box-shadow:0 1px 2px rgba(0,0,0,0.03)}
+.kpi .lab{font-size:10px;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:4px;font-weight:600}
+.kpi .val{font-size:22px;font-weight:700;color:#0f172a;margin-bottom:2px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:11px;color:#94a3b8}
+.kpi.danger .val{color:#dc2626}
+.kpi.warn .val{color:#d97706}
+.kpi.ok .val{color:#15803d}
+.kpi.muted .val{color:#94a3b8;font-size:18px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:880px){.g2{grid-template-columns:1fr}}
+.card{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,0.03)}
+.card h3{font-size:13px;font-weight:600;color:#0f172a;margin-bottom:11px}
+.cw{position:relative;height:260px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:8px 10px;background:#f8fafc;color:#64748b;font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #e2e8f0;position:sticky;top:0}
+th.num{text-align:right}
+td{padding:8px 10px;border-bottom:1px solid #f1f5f9;color:#334155}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.empty{color:#cbd5e1;font-style:italic}
+td.hl{color:#1dbf73;font-weight:600}
+tr:hover td{background:#f8fafc}
+tr.tot td{font-weight:700;color:#0f172a;background:#f0fdf4;border-top:2px solid #1dbf73}
+.ins{background:white;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:8px;border-left:3px solid #3b82f6;box-shadow:0 1px 2px rgba(0,0,0,0.03)}
+.ins.crit{border-left-color:#dc2626}
+.ins.warn{border-left-color:#d97706}
+.ins.ok{border-left-color:#1dbf73}
+.ins h4{font-size:12px;font-weight:600;color:#0f172a;margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.tag{font-size:9px;padding:2px 6px;border-radius:3px;background:#dbeafe;color:#1e40af;text-transform:uppercase;letter-spacing:0.5px;font-weight:700}
+.ins.crit .tag{background:#fee2e2;color:#b91c1c}
+.ins.warn .tag{background:#fef3c7;color:#a16207}
+.ins.ok .tag{background:#dcfce7;color:#15803d}
+.ins p{font-size:12px;line-height:1.5;color:#475569}
+.tbox{max-height:380px;overflow:auto;border-radius:8px;border:1px solid #e2e8f0}
+.foot{margin-top:24px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;color:#94a3b8;font-size:11px}
+.empty-state{text-align:center;padding:60px 20px;color:#64748b}
+.empty-state h2{font-size:18px;color:#0f172a;margin-bottom:8px}
+.empty-state code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:11px;color:#dc2626}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hdr">
+  <div>
+    <h1>Fiverr Performance Dashboard</h1>
+    <div class="sub">TAS Digital · live data from Airtable</div>
+  </div>
+  <div class="hdr-r">
+    <span id="status" class="badge loading"><span class="dot"></span><span id="statusText">Loading…</span></span>
+    <button class="reload" id="reload">↻ Reload</button>
+  </div>
+</div>
+
+<div id="content">
+<div class="controls">
+  <div class="cgrp">
+    <label>Period</label>
+    <div class="tg" id="periodTg">
+      <button class="tb" data-p="daily">Daily</button>
+      <button class="tb" data-p="weekly">Weekly</button>
+      <button class="tb active" data-p="monthly">Monthly</button>
+      <button class="tb" data-p="quarterly">Quarterly</button>
+      <button class="tb" data-p="yearly">Yearly</button>
+    </div>
+  </div>
+  <div class="cgrp"><label>From</label><input type="date" id="dFrom"></div>
+  <div class="cgrp"><label>To</label><input type="date" id="dTo"></div>
+  <button class="reload" id="reset">Reset</button>
+</div>
+
+<div class="controls">
+  <div class="cgrp">
+    <label>Quick</label>
+    <button class="preset" data-preset="7d">Last 7 days</button>
+    <button class="preset" data-preset="lastweek">Last week</button>
+    <button class="preset" data-preset="30d">Last 30 days</button>
+    <button class="preset" data-preset="90d">Last 90 days</button>
+    <button class="preset" data-preset="thisMonth">This month</button>
+    <button class="preset" data-preset="lastMonth">Last month</button>
+    <button class="preset" data-preset="thisYear">This year</button>
+    <button class="preset" data-preset="12mo">Last 12 months</button>
+    <button class="preset" data-preset="all">All time</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="cgrp">
+    <label>Month</label>
+    <select id="monthSel">
+      <option value="">— pick —</option>
+      <option value="1">January</option><option value="2">February</option>
+      <option value="3">March</option><option value="4">April</option>
+      <option value="5">May</option><option value="6">June</option>
+      <option value="7">July</option><option value="8">August</option>
+      <option value="9">September</option><option value="10">October</option>
+      <option value="11">November</option><option value="12">December</option>
+    </select>
+    <select id="yearSel">
+      <option value="">— year —</option>
+      <option value="2024">2024</option>
+      <option value="2025">2025</option>
+      <option value="2026">2026</option>
+    </select>
+    <button class="preset" id="applyMonth">Apply</button>
+  </div>
+</div>
+
+<div class="psumm" id="psumm"></div>
+
+<div class="section">
+  <div class="stitle">Top-Line KPIs</div>
+  <div class="kpi-grid" id="kpis"></div>
+</div>
+
+<div class="section">
+  <div class="stitle">Spend Composition</div>
+  <div class="g2">
+    <div class="card"><h3>By Category</h3><div class="cw"><canvas id="spendDonut"></canvas></div></div>
+    <div class="card">
+      <h3>Breakdown</h3>
+      <div id="spendBreakdown" style="font-size:13px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="stitle">Trends Over Time</div>
+  <div class="g2">
+    <div class="card"><h3>Funnel Volume</h3><div class="cw"><canvas id="trend"></canvas></div></div>
+    <div class="card"><h3>Cost Breakdown</h3><div class="cw"><canvas id="cost"></canvas></div></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="stitle">Funnel Conversion</div>
+  <div class="g2">
+    <div class="card"><h3>Stage Counts</h3><div class="cw"><canvas id="funnel"></canvas></div></div>
+    <div class="card"><h3>Stage Conversion Rates</h3><div class="cw"><canvas id="rates"></canvas></div></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="stitle">Period Breakdown</div>
+  <div class="card" style="padding:0">
+    <div class="tbox"><table id="ptable"><thead></thead><tbody></tbody></table></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="stitle">Patterns &amp; Insights</div>
+  <div id="insights"></div>
+</div>
+</div>
+
+<div class="foot" id="foot">Loading…</div>
+</div>
+
+<script>
+const API_URL = "/api/data";
+let DATA = null;
+let STATE = { period: "monthly", dFrom: null, dTo: null };
+let charts = {};
+
+const fmt = {
+  num: v => v == null ? "—" : Math.round(v).toLocaleString(),
+  money: v => v == null ? "—" : "$" + Math.round(v).toLocaleString(),
+  pct: v => v == null ? "—" : (v * 100).toFixed(1) + "%",
+  cpa: v => v == null ? "—" : "$" + Math.round(v).toLocaleString()
+};
+
+function num(v) { return (v == null || isNaN(v)) ? 0 : Number(v); }
+
+function inRange(y, m) {
+  if (!STATE.dFrom && !STATE.dTo) return true;
+  // Include month if any day of it overlaps with the date range
+  const monthStart = new Date(y, m - 1, 1);
+  const monthEnd = new Date(y, m, 0); // last day of month
+  if (STATE.dTo && monthStart > new Date(STATE.dTo)) return false;
+  if (STATE.dFrom && monthEnd < new Date(STATE.dFrom)) return false;
+  return true;
+}
+function dateInRange(dateStr) {
+  if (!dateStr) return false;
+  if (STATE.dFrom && dateStr < STATE.dFrom) return false;
+  if (STATE.dTo && dateStr > STATE.dTo) return false;
+  return true;
+}
+function getTabs() { return DATA.tabs.filter(t => inRange(t.y, t.m)); }
+function aggregate(tabs) {
+  const a = { messages: 0, mlinks: 0, booked: 0, attended: 0, qualified: 0, closed: 0, ads: 0, malik: 0, other: 0, total: 0 };
+  // For sub-monthly date ranges, use daily-level aggregation when daily data exists
+  const subMonthly = !!(STATE.dFrom || STATE.dTo);
+  for (const t of tabs) {
+    const s = t.s || {};
+    const hasDaily = t.daily && t.daily.length > 0 && t.daily.some(d => d.messages != null);
+    if (subMonthly && hasDaily) {
+      const inRangeDays = t.daily.filter(d => dateInRange(d.date));
+      // Messages are tracked daily — use exact sum
+      for (const d of inRangeDays) {
+        a.messages += num(d.messages);
+      }
+      // Everything else (funnel beyond messages + costs) lives on monthly summary —
+      // pro-rate by fraction of days in range
+      const fraction = t.daily.length > 0 ? inRangeDays.length / t.daily.length : 0;
+      a.mlinks += num(s.meeting_link_sent) * fraction;
+      a.booked += num(s.call_booked) * fraction;
+      a.attended += num(s.call_attended) * fraction;
+      a.qualified += num(s.qualified) * fraction;
+      a.closed += num(s.closed) * fraction;
+      a.ads += num(s.ads_cost) * fraction;
+      a.malik += num(s.malik_cost) * fraction;
+      a.other += num(s.other_costs) * fraction;
+      a.total += num(s.total_cost) * fraction;
+    } else {
+      // No daily data, or no date filter — sum monthly summary
+      a.messages += num(s.messages_received);
+      a.mlinks += num(s.meeting_link_sent);
+      a.booked += num(s.call_booked);
+      a.attended += num(s.call_attended);
+      a.qualified += num(s.qualified);
+      a.closed += num(s.closed);
+      a.ads += num(s.ads_cost);
+      a.malik += num(s.malik_cost);
+      a.other += num(s.other_costs);
+      a.total += num(s.total_cost);
+    }
+  }
+  return a;
+}
+function bucketKey(y, m, p) {
+  if (p === "yearly") return String(y);
+  if (p === "quarterly") return y + "-Q" + Math.ceil(m / 3);
+  if (p === "monthly") return y + "-" + String(m).padStart(2, "0");
+  return null;
+}
+function buildBuckets() {
+  const tabs = getTabs();
+  const buckets = {};
+  if (STATE.period === "daily") {
+    // One bucket per day, only from months with daily data
+    for (const t of tabs) {
+      if (!t.daily || t.daily.length === 0) continue;
+      const filteredDaily = t.daily.filter(d => d.date && (!STATE.dFrom && !STATE.dTo ? true : dateInRange(d.date)));
+      const tDays = t.daily.length;
+      for (const d of filteredDaily) {
+        const k = d.date;
+        if (!buckets[k]) buckets[k] = { label: k, messages: 0, mlinks: 0, booked: 0, attended: 0, qualified: 0, closed: 0, ads: 0, malik: 0, other: 0, total: 0 };
+        buckets[k].messages += num(d.messages);
+        buckets[k].mlinks += num(d.meeting_links);
+        buckets[k].booked += num(d.calls_booked);
+        buckets[k].attended += num(d.calls_attended);
+        buckets[k].qualified += num(d.qualified);
+        buckets[k].closed += num(d.clients_converted);
+        // Pro-rate monthly cost evenly across days
+        const f = 1 / tDays;
+        buckets[k].ads += num(t.s?.ads_cost) * f;
+        buckets[k].malik += num(t.s?.malik_cost) * f;
+        buckets[k].other += num(t.s?.other_costs) * f;
+        buckets[k].total += num(t.s?.total_cost) * f;
+      }
+    }
+  } else if (STATE.period === "weekly") {
+    for (const t of tabs) {
+      if (t.daily && t.daily.length > 0 && t.daily.some(d => d.messages != null)) {
+        // Apply date range filter to daily entries
+        const filteredDaily = t.daily.filter(d => d.date && (!STATE.dFrom && !STATE.dTo ? true : dateInRange(d.date)));
+        for (const d of filteredDaily) {
+          const dt = new Date(d.date);
+          const tmp = new Date(dt);
+          tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
+          const ys = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+          const wn = Math.ceil((((tmp - ys) / 86400000) + 1) / 7);
+          const k = tmp.getUTCFullYear() + "-W" + String(wn).padStart(2, "0");
+          if (!buckets[k]) buckets[k] = { label: k, messages: 0, mlinks: 0, booked: 0, attended: 0, qualified: 0, closed: 0, ads: 0, malik: 0, other: 0, total: 0 };
+          buckets[k].messages += num(d.messages);
+          buckets[k].mlinks += num(d.meeting_links);
+          buckets[k].booked += num(d.calls_booked);
+          buckets[k].attended += num(d.calls_attended);
+          buckets[k].qualified += num(d.qualified);
+          buckets[k].closed += num(d.clients_converted);
+        }
+        // Distribute cost by fraction of in-range days within their week buckets
+        const tDays = t.daily.length;
+        for (const d of filteredDaily) {
+          const dt = new Date(d.date);
+          const tmp = new Date(dt);
+          tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
+          const ys = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+          const wn = Math.ceil((((tmp - ys) / 86400000) + 1) / 7);
+          const k = tmp.getUTCFullYear() + "-W" + String(wn).padStart(2, "0");
+          const f = 1 / tDays;
+          buckets[k].ads += num(t.s?.ads_cost) * f;
+          buckets[k].malik += num(t.s?.malik_cost) * f;
+          buckets[k].other += num(t.s?.other_costs) * f;
+          buckets[k].total += num(t.s?.total_cost) * f;
+        }
+      } else {
+        const fy = t.y, fm = t.m;
+        const firstDay = new Date(fy, fm - 1, 1);
+        const tmp = new Date(firstDay);
+        tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
+        const ys = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+        const startWk = Math.ceil((((tmp - ys) / 86400000) + 1) / 7);
+        for (let i = 0; i < 5; i++) {
+          const wk = startWk + i;
+          if (wk > 53) continue;
+          const k = fy + "-W" + String(wk).padStart(2, "0");
+          if (!buckets[k]) buckets[k] = { label: k, messages: 0, mlinks: 0, booked: 0, attended: 0, qualified: 0, closed: 0, ads: 0, malik: 0, other: 0, total: 0 };
+          const f = i < 4 ? 1 / 4.33 : 0.33 / 4.33;
+          const s = t.s || {};
+          buckets[k].messages += num(s.messages_received) * f;
+          buckets[k].mlinks += num(s.meeting_link_sent) * f;
+          buckets[k].booked += num(s.call_booked) * f;
+          buckets[k].attended += num(s.call_attended) * f;
+          buckets[k].qualified += num(s.qualified) * f;
+          buckets[k].closed += num(s.closed) * f;
+          buckets[k].ads += num(s.ads_cost) * f;
+          buckets[k].malik += num(s.malik_cost) * f;
+          buckets[k].other += num(s.other_costs) * f;
+          buckets[k].total += num(s.total_cost) * f;
+        }
+      }
+    }
+  } else {
+    for (const t of tabs) {
+      const k = bucketKey(t.y, t.m, STATE.period);
+      if (!k) continue;
+      if (!buckets[k]) buckets[k] = { label: k, messages: 0, mlinks: 0, booked: 0, attended: 0, qualified: 0, closed: 0, ads: 0, malik: 0, other: 0, total: 0 };
+      const s = t.s || {};
+      buckets[k].messages += num(s.messages_received);
+      buckets[k].mlinks += num(s.meeting_link_sent);
+      buckets[k].booked += num(s.call_booked);
+      buckets[k].attended += num(s.call_attended);
+      buckets[k].qualified += num(s.qualified);
+      buckets[k].closed += num(s.closed);
+      buckets[k].ads += num(s.ads_cost);
+      buckets[k].malik += num(s.malik_cost);
+      buckets[k].other += num(s.other_costs);
+      buckets[k].total += num(s.total_cost);
+    }
+  }
+  return Object.values(buckets).sort((a, b) => a.label.localeCompare(b.label));
+}
+function fmtLabel(l) {
+  // Daily: YYYY-MM-DD → "May 1" (or "1 May" depending on locale)
+  if (l.match(/^\d{4}-\d{2}-\d{2}$/)) {
+    const dt = new Date(l + "T00:00:00");
+    return dt.toLocaleDateString("en", { month: "short", day: "numeric" });
+  }
+  if (l.includes("-W")) return l.replace("-W", " W");
+  if (l.includes("-Q")) return l;
+  if (l.match(/^\d{4}-\d{2}$/)) {
+    const [y, m] = l.split("-");
+    return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][parseInt(m) - 1] + " " + y.slice(2);
+  }
+  return l;
+}
+function renderKPIs() {
+  const a = aggregate(getTabs());
+  const cpa = a.closed > 0 ? a.total / a.closed : null;
+  const cpm = a.attended > 0 ? a.total / a.attended : null;
+  const cpq = a.qualified > 0 ? a.total / a.qualified : null;
+  const att = a.booked > 0 ? a.attended / a.booked : null;
+  const ql = a.attended > 0 ? a.qualified / a.attended : null;
+  const cls = a.qualified > 0 ? a.closed / a.qualified : null;
+  const iq = a.messages > 0 ? a.mlinks / a.messages : null;
+
+  const adsPct = a.total > 0 ? a.ads / a.total : null;
+  const malikPct = a.total > 0 ? a.malik / a.total : null;
+  const otherPct = a.total > 0 ? a.other / a.total : null;
+  const k = [
+    { l: "Messages", v: fmt.num(a.messages), s: "Inbound contacts", c: "ok" },
+    { l: "Meeting Links", v: fmt.num(a.mlinks), s: fmt.pct(iq) + " of msgs", c: iq < 0.05 ? "warn" : "" },
+    { l: "Calls Booked", v: fmt.num(a.booked), s: "From meeting links", c: "" },
+    { l: "Calls Attended", v: fmt.num(a.attended), s: fmt.pct(att) + " attendance", c: att < 0.5 ? "danger" : (att < 0.7 ? "warn" : "ok") },
+    { l: "Qualified", v: fmt.num(a.qualified), s: fmt.pct(ql) + " of attended", c: "" },
+    { l: "Clients Closed", v: fmt.num(a.closed), s: fmt.pct(cls) + " close rate", c: a.closed > 0 ? "ok" : "muted" },
+    { l: "Total Spend", v: fmt.money(a.total), s: "Ads + ops", c: "" },
+    { l: "Ads Spend", v: fmt.money(a.ads), s: fmt.pct(adsPct) + " of total", c: "" },
+    { l: "Malik Cost", v: fmt.money(a.malik), s: fmt.pct(malikPct) + " of total", c: "" },
+    { l: "Exchanges Cost", v: fmt.money(a.other), s: fmt.pct(otherPct) + " of total", c: "" },
+    { l: "CPA", v: cpa == null ? "—" : fmt.cpa(cpa), s: "Cost per client", c: cpa == null ? "muted" : (cpa > 1500 ? "warn" : "ok") },
+    { l: "Cost / Meeting", v: cpm == null ? "—" : fmt.cpa(cpm), s: "Per attended call", c: "" },
+    { l: "Cost / Qualified", v: cpq == null ? "—" : fmt.cpa(cpq), s: "Per qualified lead", c: "" }
+  ];
+  document.getElementById("kpis").innerHTML = k.map(x => `<div class="kpi ${x.c}"><div class="lab">${x.l}</div><div class="val">${x.v}</div><div class="sub">${x.s}</div></div>`).join("");
+}
+function destroyCharts() { Object.values(charts).forEach(c => c.destroy()); charts = {}; }
+const co = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { position: "bottom", labels: { color: "#475569", font: { size: 11 }, boxWidth: 11 } } },
+  scales: {
+    x: { grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 10 } } },
+    y: { grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 10 } }, beginAtZero: true }
+  }
+};
+function renderCharts() {
+  destroyCharts();
+  const buckets = buildBuckets();
+  const labels = buckets.map(b => fmtLabel(b.label));
+  const agg = aggregate(getTabs());
+
+  // Spend Composition donut
+  charts.spendDonut = new Chart(document.getElementById("spendDonut"), {
+    type: "doughnut",
+    data: {
+      labels: ["Ads", "Malik", "Exchanges"],
+      datasets: [{
+        data: [agg.ads, agg.malik, agg.other],
+        backgroundColor: ["#3b82f6", "#8b5cf6", "#94a3b8"],
+        borderWidth: 2,
+        borderColor: "#fff"
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: "60%",
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#475569", font: { size: 11 }, boxWidth: 11 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed;
+              const total = ctx.dataset.data.reduce((s, x) => s + x, 0);
+              const pct = total > 0 ? (v / total * 100).toFixed(1) : 0;
+              return `${ctx.label}: $${Math.round(v).toLocaleString()} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // Spend Composition breakdown text
+  const totalSpend = agg.ads + agg.malik + agg.other;
+  const rowFmt = (label, val, color) => {
+    const pct = totalSpend > 0 ? (val / totalSpend * 100).toFixed(1) : 0;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+      <div style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0"></div>
+      <div style="flex:1">
+        <div style="font-weight:600;color:#0f172a">${label}</div>
+        <div style="font-size:11px;color:#94a3b8">${pct}% of total</div>
+      </div>
+      <div style="font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums">${fmt.money(val)}</div>
+    </div>`;
+  };
+  document.getElementById("spendBreakdown").innerHTML =
+    rowFmt("Ads", agg.ads, "#3b82f6") +
+    rowFmt("Malik", agg.malik, "#8b5cf6") +
+    rowFmt("Exchanges", agg.other, "#94a3b8") +
+    `<div style="display:flex;align-items:center;gap:10px;padding:12px 0 0;font-weight:700">
+      <div style="width:10px;flex-shrink:0"></div>
+      <div style="flex:1;color:#0f172a">Total Spend</div>
+      <div style="color:#1dbf73;font-variant-numeric:tabular-nums">${fmt.money(totalSpend)}</div>
+    </div>`;
+
+  charts.trend = new Chart(document.getElementById("trend"), {
+    type: "line",
+    data: { labels, datasets: [
+      { label: "Messages", data: buckets.map(b => b.messages), borderColor: "#1dbf73", backgroundColor: "rgba(29,191,115,0.08)", tension: 0.3, yAxisID: "y" },
+      { label: "Meeting Links", data: buckets.map(b => b.mlinks), borderColor: "#f59e0b", tension: 0.3, yAxisID: "y2" },
+      { label: "Attended", data: buckets.map(b => b.attended), borderColor: "#3b82f6", tension: 0.3, yAxisID: "y2" },
+      { label: "Closed", data: buckets.map(b => b.closed), borderColor: "#ec4899", tension: 0.3, yAxisID: "y2" }
+    ] },
+    options: { ...co, scales: {
+      x: co.scales.x,
+      y: { position: "left", grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 10 } }, beginAtZero: true, title: { display: true, text: "Messages", color: "#94a3b8", font: { size: 10 } } },
+      y2: { position: "right", grid: { display: false }, ticks: { color: "#64748b", font: { size: 10 } }, beginAtZero: true, title: { display: true, text: "Funnel", color: "#94a3b8", font: { size: 10 } } }
+    } }
+  });
+  charts.cost = new Chart(document.getElementById("cost"), {
+    type: "bar",
+    data: { labels, datasets: [
+      { label: "Ads", data: buckets.map(b => b.ads), backgroundColor: "#3b82f6" },
+      { label: "Malik", data: buckets.map(b => b.malik), backgroundColor: "#8b5cf6" },
+      { label: "Exchanges", data: buckets.map(b => b.other), backgroundColor: "#94a3b8" }
+    ] },
+    options: { ...co, scales: {
+      x: { ...co.scales.x, stacked: true },
+      y: { ...co.scales.y, stacked: true, ticks: { ...co.scales.y.ticks, callback: v => "$" + v } }
+    } }
+  });
+  const a = aggregate(getTabs());
+  charts.funnel = new Chart(document.getElementById("funnel"), {
+    type: "bar",
+    data: { labels: ["Messages", "Meeting Links", "Booked", "Attended", "Qualified", "Closed"],
+      datasets: [{ label: "Count", data: [a.messages, a.mlinks, a.booked, a.attended, a.qualified, a.closed],
+        backgroundColor: ["#1dbf73", "#f59e0b", "#3b82f6", "#06b6d4", "#8b5cf6", "#ec4899"], borderRadius: 5 }] },
+    options: { ...co, indexAxis: "y", plugins: { legend: { display: false } } }
+  });
+  const r1 = a.messages > 0 ? a.mlinks / a.messages * 100 : 0;
+  const r2 = a.mlinks > 0 ? a.booked / a.mlinks * 100 : 0;
+  const r3 = a.booked > 0 ? a.attended / a.booked * 100 : 0;
+  const r4 = a.attended > 0 ? a.qualified / a.attended * 100 : 0;
+  const r5 = a.qualified > 0 ? a.closed / a.qualified * 100 : 0;
+  charts.rates = new Chart(document.getElementById("rates"), {
+    type: "bar",
+    data: { labels: ["Msg→Link", "Link→Booked", "Booked→Att", "Att→Qual", "Qual→Close"],
+      datasets: [{ label: "%", data: [r1, r2, r3, r4, r5],
+        backgroundColor: [r1 < 10 ? "#dc2626" : "#f59e0b", r2 < 50 ? "#dc2626" : "#1dbf73", r3 < 60 ? "#dc2626" : (r3 < 80 ? "#f59e0b" : "#1dbf73"), r4 < 60 ? "#f59e0b" : "#1dbf73", r5 < 30 ? "#dc2626" : (r5 < 50 ? "#f59e0b" : "#1dbf73")], borderRadius: 5 }] },
+    options: { ...co, indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.x.toFixed(1) + "%" } } }, scales: { ...co.scales, x: { ...co.scales.x, max: 100, ticks: { ...co.scales.x.ticks, callback: v => v + "%" } } } }
+  });
+}
+function renderTable() {
+  const buckets = buildBuckets();
+  document.querySelector("#ptable thead").innerHTML = `<tr><th>Period</th><th class="num">Msgs</th><th class="num">Links</th><th class="num">Booked</th><th class="num">Attended</th><th class="num">Qual</th><th class="num">Closed</th><th class="num">Spend</th><th class="num">CPA</th></tr>`;
+  const a = aggregate(getTabs());
+  const totalCpa = a.closed > 0 ? a.total / a.closed : null;
+  const rows = buckets.map(b => {
+    const cpa = b.closed > 0 ? b.total / b.closed : null;
+    return `<tr>
+      <td><strong>${fmtLabel(b.label)}</strong></td>
+      <td class="num">${fmt.num(b.messages)}</td>
+      <td class="num">${b.mlinks ? fmt.num(b.mlinks) : '<span class="empty">—</span>'}</td>
+      <td class="num">${b.booked ? fmt.num(b.booked) : '<span class="empty">—</span>'}</td>
+      <td class="num">${b.attended ? fmt.num(b.attended) : '<span class="empty">—</span>'}</td>
+      <td class="num">${b.qualified ? fmt.num(b.qualified) : '<span class="empty">—</span>'}</td>
+      <td class="num ${b.closed ? 'hl' : ''}">${b.closed ? fmt.num(b.closed) : '<span class="empty">—</span>'}</td>
+      <td class="num">${fmt.money(b.total)}</td>
+      <td class="num">${cpa ? fmt.cpa(cpa) : '<span class="empty">—</span>'}</td>
+    </tr>`;
+  }).join("");
+  const tot = `<tr class="tot"><td>TOTAL</td><td class="num">${fmt.num(a.messages)}</td><td class="num">${fmt.num(a.mlinks)}</td><td class="num">${fmt.num(a.booked)}</td><td class="num">${fmt.num(a.attended)}</td><td class="num">${fmt.num(a.qualified)}</td><td class="num">${fmt.num(a.closed)}</td><td class="num">${fmt.money(a.total)}</td><td class="num">${totalCpa ? fmt.cpa(totalCpa) : '—'}</td></tr>`;
+  document.querySelector("#ptable tbody").innerHTML = rows + tot;
+}
+function renderInsights() {
+  const a = aggregate(getTabs());
+  const buckets = buildBuckets();
+  const ins = [];
+  if (buckets.length > 1) {
+    const sorted = [...buckets].filter(b => b.closed > 0).sort((x, y) => y.closed - x.closed);
+    if (sorted.length > 0) {
+      const best = sorted[0];
+      ins.push({ c: "ok", t: "Top", h: `Best ${STATE.period.replace(/ly$/, "")}: ${fmtLabel(best.label)} — ${fmt.num(best.closed)} closed`, p: `Spend: ${fmt.money(best.total)} · Messages: ${fmt.num(best.messages)} · CPA: ${fmt.cpa(best.total / best.closed)}.` });
+    }
+  }
+  const att = a.booked > 0 ? a.attended / a.booked : null;
+  if (att !== null && att < 0.7) {
+    ins.push({ c: att < 0.5 ? "crit" : "warn", t: att < 0.5 ? "Critical" : "Watch", h: `Attendance ${(att * 100).toFixed(1)}%`, p: `${fmt.num(a.booked - a.attended)} of ${fmt.num(a.booked)} calls no-showed. Healthy benchmark: 80%+.` });
+  } else if (att !== null && att >= 0.8) {
+    ins.push({ c: "ok", t: "Healthy", h: `Strong ${(att * 100).toFixed(1)}% attendance`, p: "Reminder/confirmation flow is working — keep it." });
+  }
+  const iq = a.messages > 0 ? a.mlinks / a.messages : null;
+  if (iq !== null && iq < 0.05) {
+    ins.push({ c: "warn", t: "Watch", h: `${(iq * 100).toFixed(1)}% of messages get a meeting link`, p: `${fmt.num(a.messages)} msgs → ${fmt.num(a.mlinks)} links. Audit dropped messages — qualification may be too tight.` });
+  }
+  if (a.total > 0 && a.closed > 0) {
+    const cpa = a.total / a.closed;
+    ins.push({ c: cpa < 1500 ? "ok" : (cpa < 3000 ? "warn" : "crit"), t: cpa < 1500 ? "Healthy" : "Watch", h: `CPA ${fmt.cpa(cpa)}`, p: `${fmt.money(a.total)} / ${fmt.num(a.closed)} clients. ${cpa < 1500 ? "Within range." : "Above target."}` });
+  } else if (a.total > 0 && a.closed === 0) {
+    ins.push({ c: "crit", t: "Critical", h: `${fmt.money(a.total)} spent, 0 closed`, p: "Either too early to measure or funnel needs urgent fix." });
+  }
+  if (buckets.length >= 3 && (STATE.period === "monthly" || STATE.period === "quarterly")) {
+    const recent = buckets.slice(-3);
+    const recentAvg = recent.reduce((s, b) => s + b.messages, 0) / recent.length;
+    const earlier = buckets.slice(0, -3);
+    if (earlier.length > 0) {
+      const earlierAvg = earlier.reduce((s, b) => s + b.messages, 0) / earlier.length;
+      const delta = (recentAvg - earlierAvg) / earlierAvg;
+      if (Math.abs(delta) > 0.2) {
+        ins.push({ c: delta < 0 ? "warn" : "ok", t: "Trend", h: `Volume ${delta < 0 ? "declining" : "growing"} ${delta > 0 ? "+" : ""}${(delta * 100).toFixed(0)}% recent vs prior`, p: `Recent avg ${fmt.num(recentAvg)}/period vs prior ${fmt.num(earlierAvg)}/period.` });
+      }
+    }
+  }
+  document.getElementById("insights").innerHTML = ins.map(i => `<div class="ins ${i.c}"><h4>${i.h} <span class="tag">${i.t}</span></h4><p>${i.p}</p></div>`).join("") || '<div class="ins"><p>No insights for current selection.</p></div>';
+}
+function renderSummary() {
+  const tabs = getTabs();
+  const fLabel = STATE.dFrom || (tabs[0] ? `${tabs[0].y}-${String(tabs[0].m).padStart(2, "0")}` : "—");
+  const tLabel = STATE.dTo || (tabs[tabs.length - 1] ? `${tabs[tabs.length - 1].y}-${String(tabs[tabs.length - 1].m).padStart(2, "0")}` : "—");
+  document.getElementById("psumm").innerHTML = `Showing <strong>${STATE.period}</strong> view · <strong>${fLabel}</strong> → <strong>${tLabel}</strong> · ${tabs.length} months`;
+}
+function renderAll() { renderSummary(); renderKPIs(); renderCharts(); renderTable(); renderInsights(); }
+function setStatus(cls, txt) {
+  const s = document.getElementById("status");
+  s.className = "badge " + cls;
+  document.getElementById("statusText").textContent = txt;
+}
+async function loadData() {
+  setStatus("loading", "Loading…");
+  try {
+    const r = await fetch(API_URL, { cache: "no-cache" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    if (data.error) throw new Error(data.error);
+    if (!data.tabs || data.tabs.length === 0) throw new Error("No data");
+    DATA = data;
+    setStatus("live", `Live · ${data.tabs.length} months`);
+    document.getElementById("foot").textContent = `Live data from Airtable · ${data.tabs.length} months · last refresh: ${new Date().toLocaleString()}`;
+    renderAll();
+  } catch (e) {
+    setStatus("err", "Error");
+    document.getElementById("content").innerHTML = `<div class="empty-state"><h2>Couldn't load data</h2><p>${e.message}</p><p style="margin-top:12px;font-size:12px">Check that <code>AIRTABLE_TOKEN</code> and <code>AIRTABLE_BASE</code> environment variables are set in Cloudflare Pages → Settings → Environment variables.</p></div>`;
+    document.getElementById("foot").textContent = "Failed to load.";
+  }
+}
+function fmtISO(d) {
+  // Use local date components, NOT toISOString which converts to UTC and shifts the date
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function setPeriod(p) {
+  STATE.period = p;
+  document.querySelectorAll("#periodTg .tb").forEach(b => b.classList.toggle("active", b.dataset.p === p));
+}
+function setDateRange(from, to) {
+  STATE.dFrom = from ? (from instanceof Date ? fmtISO(from) : from) : null;
+  STATE.dTo = to ? (to instanceof Date ? fmtISO(to) : to) : null;
+  document.getElementById("dFrom").value = STATE.dFrom || "";
+  document.getElementById("dTo").value = STATE.dTo || "";
+}
+function clearActivePresets() {
+  document.querySelectorAll(".preset[data-preset]").forEach(b => b.classList.remove("active"));
+}
+function applyPreset(preset, btn) {
+  const today = new Date();
+  let from = null, to = today, period = STATE.period;
+  switch (preset) {
+    case "7d":
+      from = new Date(today); from.setDate(today.getDate() - 6); period = "daily"; break;
+    case "lastweek": {
+      const day = today.getDay(); // 0=Sun
+      const lastSun = new Date(today); lastSun.setDate(today.getDate() - day);
+      const lastMon = new Date(lastSun); lastMon.setDate(lastSun.getDate() - 6);
+      from = lastMon; to = lastSun; period = "daily"; break;
+    }
+    case "30d":
+      from = new Date(today); from.setDate(today.getDate() - 29); period = "daily"; break;
+    case "90d":
+      from = new Date(today); from.setDate(today.getDate() - 89); period = "weekly"; break;
+    case "thisMonth":
+      from = new Date(today.getFullYear(), today.getMonth(), 1); period = "daily"; break;
+    case "lastMonth":
+      from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      to = new Date(today.getFullYear(), today.getMonth(), 0); period = "daily"; break;
+    case "thisYear":
+      from = new Date(today.getFullYear(), 0, 1); period = "monthly"; break;
+    case "12mo":
+      from = new Date(today); from.setFullYear(today.getFullYear() - 1); period = "monthly"; break;
+    case "all":
+      from = null; to = null; period = "monthly"; break;
+  }
+  setDateRange(from, to);
+  setPeriod(period);
+  clearActivePresets();
+  if (btn) btn.classList.add("active");
+  if (DATA) renderAll();
+}
+
+document.getElementById("periodTg").addEventListener("click", e => {
+  if (!e.target.dataset.p) return;
+  setPeriod(e.target.dataset.p);
+  if (DATA) renderAll();
+});
+document.getElementById("dFrom").addEventListener("change", e => { STATE.dFrom = e.target.value || null; clearActivePresets(); if (DATA) renderAll(); });
+document.getElementById("dTo").addEventListener("change", e => { STATE.dTo = e.target.value || null; clearActivePresets(); if (DATA) renderAll(); });
+document.getElementById("reset").addEventListener("click", () => {
+  STATE = { period: "monthly", dFrom: null, dTo: null };
+  setDateRange(null, null);
+  setPeriod("monthly");
+  clearActivePresets();
+  document.getElementById("monthSel").value = "";
+  document.getElementById("yearSel").value = "";
+  if (DATA) renderAll();
+});
+document.querySelectorAll(".preset[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => applyPreset(btn.dataset.preset, btn));
+});
+document.getElementById("applyMonth").addEventListener("click", () => {
+  const m = parseInt(document.getElementById("monthSel").value);
+  const y = parseInt(document.getElementById("yearSel").value);
+  if (!m || !y) { alert("Pick both month and year"); return; }
+  const from = new Date(y, m - 1, 1);
+  const to = new Date(y, m, 0);
+  setDateRange(from, to);
+  setPeriod("weekly");
+  clearActivePresets();
+  if (DATA) renderAll();
+});
+document.getElementById("reload").addEventListener("click", loadData);
+loadData();
+</script>
+</body>
+</html>
